@@ -27,6 +27,13 @@ spec:
         - name: postgres
           image: postgres:15.14
           imagePullPolicy: IfNotPresent
+          # k3s-worker-z690 enforces an AppArmor profile that blocks the signals
+          # postgres needs (startup dies with "could not signal for checkpoint:
+          # Permission denied", and Go's setuid helpers spin instead of exec'ing).
+          # Verified: same image under apparmor=unconfined works, default hangs.
+          securityContext:
+            appArmorProfile:
+              type: Unconfined
           ports:
             - containerPort: 5432
               name: postgres
