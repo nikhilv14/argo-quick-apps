@@ -14,11 +14,11 @@ spec:
       labels:
         app: tandoor-postgres
     spec:
-      # Run as the postgres uid directly instead of letting docker-entrypoint.sh
-      # re-exec through gosu. gosu busy-loops (49% CPU, never execs) on
-      # k3s-worker-z690, which leaves the container running but with no postmaster
-      # and no logs at all, so the liveness probe kills it forever. With uid != 0
-      # the entrypoint skips gosu and starts postgres in place.
+      # Run as the postgres uid directly so docker-entrypoint.sh never re-execs
+      # through gosu. The node-level cause (z690's RuntimeDefault AppArmor profile
+      # denying SIGURG, which made gosu spin and postgres abort at checkpoint)
+      # is fixed in /etc/apparmor.d/cri-containerd.apparmor.d on that node, but
+      # skipping setuid wrappers in the container is the better default anyway.
       securityContext:
         runAsUser: 999
         runAsGroup: 999
@@ -27,13 +27,6 @@ spec:
         - name: postgres
           image: postgres:15.14
           imagePullPolicy: IfNotPresent
-          # k3s-worker-z690 enforces an AppArmor profile that blocks the signals
-          # postgres needs (startup dies with "could not signal for checkpoint:
-          # Permission denied", and Go's setuid helpers spin instead of exec'ing).
-          # Verified: same image under apparmor=unconfined works, default hangs.
-          securityContext:
-            appArmorProfile:
-              type: Unconfined
           ports:
             - containerPort: 5432
               name: postgres
