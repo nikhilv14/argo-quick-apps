@@ -14,6 +14,15 @@ spec:
       labels:
         app: tandoor-postgres
     spec:
+      # Run as the postgres uid directly instead of letting docker-entrypoint.sh
+      # re-exec through gosu. gosu busy-loops (49% CPU, never execs) on
+      # k3s-worker-z690, which leaves the container running but with no postmaster
+      # and no logs at all, so the liveness probe kills it forever. With uid != 0
+      # the entrypoint skips gosu and starts postgres in place.
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
       containers:
         - name: postgres
           image: postgres:15.14
